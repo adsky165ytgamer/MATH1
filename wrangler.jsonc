@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "math1",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    // App registry (NOT secret). Maps appId -> GitHub repo. EDIT THIS before real use.
+    // Optional per app: "targetSdkPolicy": {"min": 30, "max": 36}
+    "APPS": "{\"yourstudy\":{\"owner\":\"OWNER\",\"repo\":\"REPO\"}}",
+    "DEBUG": "false"
+  }
+  // Secret (set in Cloudflare dashboard, never here): GKEY = GitHub token (optional but recommended)
+}

@@ -1,0 +1,92 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "MATH1", "version": "1.0", "description": "Application update API. Checks GitHub Releases for a newer compatible APK. Not a general backend." },
+  "servers": [{ "url": "https://math1.YOUR-SUBDOMAIN.workers.dev", "description": "Replace with your workers.dev URL" }],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": { "200": { "description": "Worker is responding", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" }, "example": { "status": "ok", "api": "MATH1", "apiVersion": "1.0" } } } } }
+      }
+    },
+    "/api/v1/update/check": {
+      "post": {
+        "summary": "Check for an application update",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRequest" },
+            "example": { "appId": "yourstudy", "currentVersion": { "versionName": "3.0.0", "versionCode": 30, "vVersion": "1.5" }, "device": { "sdk": 34 }, "channel": "stable" } } }
+        },
+        "responses": {
+          "200": { "description": "Check completed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateResponse" },
+            "example": { "success": true, "api": "MATH1", "apiVersion": "1.0", "appId": "yourstudy", "currentVersion": { "versionName": "3.0.0", "versionCode": 30, "vVersion": "1.5" }, "requestedChannel": "stable",
+              "stable": { "updateAvailable": true, "versionName": "3.1.0", "versionCode": 31, "vVersion": "1.6", "releaseNotes": "Performance improvements", "downloadUrl": "https://github.com/OWNER/REPO/releases/download/v3.1.0/app.apk", "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "sizeBytes": 12345678, "publishedAt": "2026-11-01T00:00:00Z" },
+              "beta": { "updateAvailable": false } } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "405": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "503": { "description": "GitHub rate limited (Retry-After header set). Not 'no update'.", "headers": { "Retry-After": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": { "Error": { "description": "Error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "success": false, "api": "MATH1", "apiVersion": "1.0", "error": { "code": "INVALID_REQUEST", "message": "device.sdk must be an integer between 1 and 100." } } } } } },
+    "schemas": {
+      "Health": { "type": "object", "required": ["status", "api", "apiVersion"], "properties": { "status": { "type": "string", "const": "ok" }, "api": { "type": "string" }, "apiVersion": { "type": "string" } } },
+      "Version": {
+        "type": "object", "required": ["versionName", "versionCode"],
+        "properties": {
+          "versionName": { "type": "string", "maxLength": 64, "description": "Human-readable version (Android versionName)." },
+          "versionCode": { "type": "integer", "minimum": 0, "description": "Android versionCode. The only value used to decide if an update is newer." },
+          "vVersion": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z._+-]{0,31}$", "description": "MATH1 custom version. Validated and preserved only; no ordering defined yet." }
+        }
+      },
+      "UpdateRequest": {
+        "type": "object", "required": ["appId", "currentVersion", "device"],
+        "properties": {
+          "appId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "description": "App key registered in the server's APPS config." },
+          "currentVersion": { "$ref": "#/components/schemas/Version" },
+          "device": { "type": "object", "required": ["sdk"], "properties": { "sdk": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Device Android SDK level (Build.VERSION.SDK_INT)." } } },
+          "channel": { "type": "string", "enum": ["stable", "beta"], "default": "stable", "description": "Beta is opt-in. Stable users are never moved to beta." }
+        }
+      },
+      "ChannelResult": {
+        "type": "object", "required": ["updateAvailable"],
+        "properties": {
+          "updateAvailable": { "type": "boolean" },
+          "versionName": { "type": "string" }, "versionCode": { "type": "integer" }, "vVersion": { "type": "string" },
+          "releaseNotes": { "type": "string", "description": "Release description without the MATH1 metadata block (max 2000 chars)." },
+          "downloadUrl": { "type": "string", "format": "uri" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "sizeBytes": { "type": "integer" },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" }
+        }
+      },
+      "UpdateResponse": {
+        "type": "object", "required": ["success", "api", "apiVersion", "appId", "currentVersion", "requestedChannel", "stable", "beta"],
+        "properties": {
+          "success": { "type": "boolean", "const": true }, "api": { "type": "string" }, "apiVersion": { "type": "string" }, "appId": { "type": "string" },
+          "currentVersion": { "$ref": "#/components/schemas/Version" },
+          "requestedChannel": { "type": "string", "enum": ["stable", "beta"] },
+          "stable": { "$ref": "#/components/schemas/ChannelResult" },
+          "beta": { "$ref": "#/components/schemas/ChannelResult" },
+          "debug": { "type": "object", "description": "Only present when server DEBUG=true. Lists rejected releases and reasons." }
+        }
+      },
+      "Error": {
+        "type": "object", "required": ["success", "api", "apiVersion", "error"],
+        "properties": {
+          "success": { "type": "boolean", "const": false }, "api": { "type": "string" }, "apiVersion": { "type": "string" },
+          "error": { "type": "object", "required": ["code", "message"], "properties": {
+            "code": { "type": "string", "enum": ["INVALID_REQUEST", "INVALID_JSON", "UNKNOWN_APP", "NOT_FOUND", "METHOD_NOT_ALLOWED", "BODY_TOO_LARGE", "UNSUPPORTED_MEDIA_TYPE", "GITHUB_TIMEOUT", "GITHUB_UNAVAILABLE", "GITHUB_RATE_LIMITED", "GITHUB_REPO_NOT_FOUND", "GITHUB_BAD_RESPONSE", "SERVER_MISCONFIGURED", "INTERNAL_ERROR"] },
+            "message": { "type": "string" } } }
+        }
+      }
+    }
+  }
+}
